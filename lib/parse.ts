@@ -1,12 +1,13 @@
 import { addDays, addMonths, dayInMonth, iso, monthOf, toDate, weekday } from './dates.ts';
-import { toCents } from './logic.ts';
+import { plain, toCents } from './logic.ts';
+import { spoken } from './spoken.ts';
 
 export type Parsed =
   | { kind: 'task'; title: string; due: string; time: string; prio: boolean; repeat: '' | 'day' | 'week' | 'month' }
   | { kind: 'move'; type: 'in' | 'out'; cents: number; concept: string; category: string; date: string }
-  | { kind: 'habit'; name: string; goal: number };
+  | { kind: 'habit'; name: string; goal: number }
+  | { kind: 'list'; name: string; items: string[] };
 
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const DAYS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const NUM: Record<string, number> = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7 };
@@ -30,12 +31,14 @@ export function guessCategory(text: string, type: 'in' | 'out') {
 
 /** Entiende una frase corta en español y la convierte en tarea, movimiento o hábito. */
 export function parse(input: string, t: string): Parsed | null {
-  let text = ' ' + input.trim().replace(/\s+/g, ' ') + ' ';
+  const list = asList(input.trim().replace(/\s+/g, ' '));
+  if (list) return list;
+  let text = ' ' + spoken(input) + ' ';
   if (!text.trim()) return null;
   // Busca sin acentos (misma longitud en NFC) y quita del texto original lo reconocido.
   text = text.normalize('NFC');
   const take = (r: RegExp) => {
-    const flat = [...text].map(c => plain(c) || c).join('');
+    const flat = [...text].map(c => (c === ' ' ? c : plain(c) || c)).join('');
     const m = flat.match(r);
     if (m) text = text.slice(0, m.index!) + ' ' + text.slice(m.index! + m[0].length);
     return m;
@@ -103,3 +106,10 @@ function future(d: number, m: number, y: number, t: string) {
   return s && s < addDays(t, -60) ? make(now + 1) : s;
 }
 const tidy = (s: string) => { const x = s.replace(/\s+/g, ' ').replace(/^[\s,.;:]+|[\s,;:]+$/g, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+
+/** «lista maleta: cargador, bañador» o «añade leche y pan a la compra». */
+function asList(s: string): Parsed | null {
+  const of = '(?:del? (?:la |las |los |el )?)?', a = s.match(new RegExp(`^lista ${of}([^:]{1,60}): ?(.+)$`, 'i')), b = a ? null : s.match(new RegExp(`^(?:añade|añadir|pon|poner|apunta|mete) (.+) (?:a|en) la (?:lista ${of}(.{1,60})|(compra))$`, 'i'));
+  const name = a?.[1] ?? b?.[2] ?? b?.[3], items = (a?.[2] ?? b?.[1])?.split(/,| y (?=\S)/).map(tidy).filter(Boolean).slice(0, 50);
+  return name && items?.length ? { kind: 'list', name: tidy(name), items: items.map(x => x.slice(0, 200)) } : null;
+}

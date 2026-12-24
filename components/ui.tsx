@@ -1,14 +1,15 @@
 'use client';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  Apple, BedDouble, BookOpen, Brush, Check, Droplets, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Moon, Music, PenLine, Sparkles, Sun, Utensils, X, type LucideIcon,
+  Apple, House, ListTodo, Luggage, ShoppingCart, BedDouble, BookOpen, Brush, Check, Droplets, Dumbbell, Flower2, Footprints, Heart, Languages, Leaf, Moon, Music, PenLine, Sparkles, Sun, Utensils, X, type LucideIcon,
 } from 'lucide-react';
 import type { Snap, Store } from '@/lib/store';
 import type { Kind } from '@/lib/schema';
+import type { When } from './Ritual';
 
 export const ICONS: Record<string, LucideIcon> = {
   libro: BookOpen, zapatilla: Footprints, pesa: Dumbbell, agua: Droplets, cama: BedDouble, luna: Moon, sol: Sun, cubiertos: Utensils,
-  manzana: Apple, hoja: Leaf, flor: Flower2, corazon: Heart, lapiz: PenLine, musica: Music, pincel: Brush, idiomas: Languages, brillo: Sparkles,
+  manzana: Apple, hoja: Leaf, flor: Flower2, corazon: Heart, lapiz: PenLine, musica: Music, pincel: Brush, idiomas: Languages, brillo: Sparkles, lista: ListTodo, carrito: ShoppingCart, maleta: Luggage, casa: House,
 };
 export const COLORS = ['rojo', 'naranja', 'amarillo', 'verde', 'turquesa', 'azul', 'violeta', 'rosa'];
 export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => { const I = ICONS[name] ?? Sparkles; return <I size={size} aria-hidden />; };
@@ -19,6 +20,7 @@ export type Ctx = {
   store: Store; s: Snap; t: string; user: { id: string; name: string; email: string } | null;
   toast: (text: string, undo?: () => void) => void;
   edit: (kind: FormKind, item?: { id: string } | null, defaults?: object) => void;
+  embedded: boolean; ritual: (w: When) => void;
   go: (v: View) => void; focus: (task?: string) => void; party: () => void;
 };
 export const Context = createContext<Ctx>(null!);

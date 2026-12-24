@@ -1,14 +1,17 @@
 import type { Data, Item, Kind, Op } from './schema.ts';
+import { ALERTS } from './defaults.ts';
 import type { State } from './logic.ts';
 
 export type Settings = Data<'settings'>;
-export const DEFAULTS: Settings = { theme: 'auto', accent: 'rojo', budgets: {}, sound: true };
+export const DEFAULTS: Settings = { theme: 'auto', accent: 'rojo', budgets: {}, sound: true, alerts: ALERTS, tz: '', ignored: [] };
 export type Status = 'ok' | 'saving' | 'offline' | 'full' | 'error';
 export type Snap = { data: State; settings: Settings; ready: boolean; failed: boolean; status: Status };
 
-export const empty = (): State => ({ task: [], habit: [], day: [], move: [], fixed: [], goal: [] });
+export const empty = (): State => ({ task: [], habit: [], day: [], move: [], fixed: [], goal: [], list: [] });
+/** Completa lo guardado antes de que existieran algunos campos. */
+export const fill = (kind: Kind, data: object) => (kind === 'task' ? { steps: [], ...data } : kind === 'day' ? { am: false, pm: false, ...data } : data);
 export const newId = () => (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
-export const blankDay = (id: string): Item<'day'> => ({ id, habits: [], mood: 0, note: '', focus: 0 });
+export const blankDay = (id: string): Item<'day'> => ({ id, habits: [], mood: 0, note: '', focus: 0, am: false, pm: false });
 
 /** Estado en memoria con cambios inmediatos. Las subclases deciden dónde se guarda. */
 export abstract class Store {
@@ -21,7 +24,7 @@ export abstract class Store {
   protected static apply(snap: Snap, { kind, id, data }: Op): Snap {
     if (kind === 'settings') return { ...snap, settings: { ...DEFAULTS, ...(data as Settings | null) } };
     const rest = (snap.data[kind] as { id: string }[]).filter(x => x.id !== id);
-    return { ...snap, data: { ...snap.data, [kind]: data ? [...rest, { ...(data as object), id }] : rest } };
+    return { ...snap, data: { ...snap.data, [kind]: data ? [...rest, { ...fill(kind, data as object), id }] : rest } };
   }
   protected abstract save(op: Op): void;
   abstract start(): () => void;
@@ -75,7 +78,7 @@ export class RemoteStore extends Store {
       const { items } = await r.json() as { items: Op[] };
       if (this.snap.ready && rev !== this.rev) return; // Has cambiado algo mientras llegaba: vale lo tuyo.
       const data = empty(); let settings = DEFAULTS;
-      for (const o of items) if (o.kind === 'settings') settings = { ...DEFAULTS, ...(o.data as Settings) }; else (data[o.kind] as unknown[]).push({ ...(o.data as object), id: o.id });
+      for (const o of items) if (o.kind === 'settings') settings = { ...DEFAULTS, ...(o.data as Settings) }; else (data[o.kind] as unknown[]).push({ ...fill(o.kind, o.data as object), id: o.id });
       let s: Snap = { ...this.snap, data, settings, ready: true };
       for (const o of this.queue.values()) s = Store.apply(s, o);
       this.loaded = Date.now(); this.set(s);

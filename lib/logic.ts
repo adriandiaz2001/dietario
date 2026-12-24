@@ -1,9 +1,9 @@
-import { addDays, addMonths, dayInMonth, diff, monday, monthOf, toDate, weekday } from './dates.ts';
+import { addDays, addMonths, dayInMonth, daysIn, diff, monday, monthOf, toDate, weekday } from './dates.ts';
 import type { Item, Kind } from './schema.ts';
 
 export type State = { [K in Exclude<Kind, 'settings'>]: Item<K>[] };
 export type Task = Item<'task'>; export type Habit = Item<'habit'>; export type Day = Item<'day'>;
-export type Move = Item<'move'>; export type Fixed = Item<'fixed'>; export type Goal = Item<'goal'>;
+export type Move = Item<'move'>; export type Fixed = Item<'fixed'>; export type Goal = Item<'goal'>; export type List = Item<'list'>;
 
 export const CATEGORIES = ['Comida', 'Casa', 'Transporte', 'Ocio', 'Salud', 'Ropa', 'Suscripciones', 'Regalos', 'Viajes', 'Otros'];
 export const INCOMES = ['Nómina', 'Ingresos extra', 'Regalos', 'Otros'];
@@ -59,6 +59,42 @@ export function money(moves: Move[], month: string) {
 /** Lo que falta por apuntar de los gastos e ingresos fijos en un mes. */
 export const pendingFixed = (fixed: Fixed[], moves: Move[], month: string) =>
   fixed.filter(f => !moves.some(m => m.fixed === f.id && monthOf(m.date) === month)).sort((a, b) => a.day - b.day);
+
+/** Cómo acabará el mes: lo de ahora, más los fijos que faltan, menos el gasto diario habitual hasta fin de mes. */
+export function forecast(moves: Move[], fixed: Fixed[], t: string) {
+  const m = monthOf(t), left = daysIn(m) - +t.slice(8), loose = moves.filter(x => x.type === 'out' && !x.fixed && x.date <= t && !fixed.some(f => sameName(f.concept, x.concept)));
+  const first = loose.reduce((a, x) => (x.date < a ? x.date : a), t), n = Math.min(60, diff(t, first) + 1);
+  if (n < 7) return null;
+  const per = Array.from({ length: n }, () => 0);
+  for (const x of loose) { const i = diff(t, x.date); if (i < n) per[i] += x.cents; }
+  // Una compra excepcional no debe repetirse todos los días en la previsión.
+  const usual = per.sort((a, b) => a - b).slice(0, n >= 20 ? n - Math.ceil(n * 0.05) : n), daily = Math.round(mean(usual));
+  const wait = pendingFixed(fixed, moves, m), sum = (k: 'in' | 'out') => wait.filter(f => f.type === k).reduce((a, f) => a + f.cents, 0);
+  const out = sum('out'), income = sum('in'), { net, spent } = money(moves, m);
+  return { end: net + income - out - daily * left, spent: spent + out + daily * left, daily, out, income, left };
+}
+
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+export const sameName = (a: string, b: string) => plain(a) === plain(b);
+
+export type Sub = { name: string; category: string; cents: number; before: number; every: 'month' | 'year'; last: string; next: string; times: number; stale: boolean; fixed: boolean; ids: string[] };
+export const yearly = (s: Pick<Sub, 'cents' | 'every'>) => (s.every === 'month' ? s.cents * 12 : s.cents);
+/** Busca cobros que se repiten cada mes o cada año con un importe parecido. Las compras corrientes no cumplen el ritmo. */
+export function subscriptions(moves: Move[], fixed: Fixed[], ignored: string[], t: string): Sub[] {
+  const by = new Map<string, Move[]>(), out: Sub[] = [];
+  for (const x of moves) if (x.type === 'out' && !x.fixed && x.date <= t) { const k = plain(x.concept); by.set(k, [...(by.get(k) ?? []), x]); }
+  for (const [k, l] of by) {
+    if (ignored.includes(k) || fixed.some(f => plain(f.concept) === k)) continue;
+    l.sort((a, b) => a.date.localeCompare(b.date));
+    const gaps = l.slice(1).map((x, i) => diff(x.date, l[i].date)), like = l.slice(1).every((x, i) => Math.abs(x.cents - l[i].cents) <= l[i].cents * 0.25);
+    const monthly = gaps.length >= 2 && gaps.every(g => g >= 26 && g <= 35), annual = gaps.length >= 1 && gaps.every(g => g >= 350 && g <= 380);
+    if (!like || !(monthly || annual)) continue;
+    const last = l.at(-1)!, prev = l.at(-2)!, day = +last.date.slice(8), next = dayInMonth(addMonths(monthOf(last.date), monthly ? 1 : 12), day);
+    out.push({ name: last.concept, category: last.category, cents: last.cents, before: prev.cents, every: monthly ? 'month' : 'year', last: last.date, next, times: l.length, stale: diff(t, next) > 10, fixed: false, ids: l.map(x => x.id) });
+  }
+  for (const f of fixed) if (f.type === 'out' && f.category === 'Suscripciones') out.push({ name: f.concept, category: f.category, cents: f.cents, before: f.cents, every: 'month', last: '', next: '', times: 0, stale: false, fixed: true, ids: [] });
+  return out.sort((a, b) => yearly(b) - yearly(a));
+}
 
 export const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
 

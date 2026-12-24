@@ -1,0 +1,16 @@
+# Pide a la web que envíe los avisos que toquen. GitHub puede retrasarse unos minutos.
+name: Avisos
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  avisar:
+    # En una copia del repositorio, define la variable SITE_URL con la dirección de tu web.
+    if: vars.SITE_URL || github.repository == 'adriandiaz2001/dietario'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 2 --max-time 70 "$SITE/api/avisos"
+        env:
+          SITE: ${{ vars.SITE_URL || 'https://dietario-kappa.vercel.app' }}

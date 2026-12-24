@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Flame, Plus, Timer } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flame, MoonStar, Plus, Sun, Timer } from 'lucide-react';
 import { addDays, cap, daysIn, diff, fmt, monthOf, weekday } from '@/lib/dates';
-import { doneOn, eur, hours, money, MOODS, streak, weekCount } from '@/lib/logic';
+import { doneOn, eur, forecast, hours, money, MOODS, streak, weekCount } from '@/lib/logic';
 import { moon } from '@/lib/moon';
 import { blankDay, newId } from '@/lib/store';
 import { TaskRow } from './Tasks';
@@ -56,7 +56,7 @@ export function Starters() {
 }
 
 export function Today() {
-  const { s: { data, settings }, store, t, edit, go, focus, party, user } = useApp();
+  const { s: { data, settings }, store, t, edit, go, focus, party, user, embedded, ritual } = useApp();
   const [picked, setPicked] = useState<string | null>(null), day = picked ?? t;
   const setDay = (d: string) => setPicked(d === t ? null : d);
   const d = data.day.find(x => x.id === day) ?? blankDay(day), future = day > t;
@@ -73,7 +73,10 @@ export function Today() {
     if (!on && habits.every(h => next.includes(h.id))) party();
   }
   const total = todo.length + finished.length;
-  return (
+  const hour = new Date().getHours(), call = embedded || day !== t ? null : hour >= 5 && hour < 13 && !d.am ? 'manana' : (hour >= 20 || hour < 2) && !d.pm ? 'noche' : null;
+  const end = day === t ? forecast(data.move, data.fixed, t) : null;
+  return (<>
+    {call && <button className={'callup ' + call} onClick={() => ritual(call)}>{call === 'manana' ? <Sun size={24} /> : <MoonStar size={24} />}<span><b>{call === 'manana' ? 'Tu día en un minuto' : 'Cierra el día en un minuto'}</b>{call === 'manana' ? 'Lo de hoy, lo que se quedó atrás y lo que puedes gastar' : 'Coloca lo que queda y apunta cómo ha ido'}</span><ChevronRight size={20} /></button>}
     <div className="today">
       <section className="a-taco" aria-label="Día"><Taco day={day} onDay={setDay} today={t} /></section>
 
@@ -105,7 +108,7 @@ export function Today() {
         <header><h2>Dinero</h2><button className="link" onClick={() => go('dinero')}>Ver el mes</button></header>
         {budget > 0 ? <><p className="big">{eur(Math.max(0, Math.round(left / rest)), false)}</p><p className="sub">{left > 0 ? 'al día para llegar a fin de mes dentro de tu presupuesto' : `Te has pasado ${eur(-left, false)} del presupuesto del mes`}</p></>
           : <><p className="big">{eur(m.net, false)}</p><p className="sub">es tu saldo de {fmt(day, { month: 'long' })}</p></>}
-        <p className="foot">{dayOut ? `${eur(dayOut)} gastados ${day === t ? 'hoy' : 'ese día'}` : `Sin gastos ${day === t ? 'hoy' : 'ese día'}`}</p>
+        <p className="foot">{dayOut ? `${eur(dayOut)} gastados ${day === t ? 'hoy' : 'ese día'}` : `Sin gastos ${day === t ? 'hoy' : 'ese día'}`}{end && <span>A este ritmo acabas el mes con {eur(end.end, false)}</span>}</p>
       </section>
 
       <section className="card dark a-focus">
@@ -115,10 +118,10 @@ export function Today() {
         <button className="btn light" onClick={() => focus()}><Timer size={18} /> Empezar</button>
       </section>
     </div>
-  );
+  </>);
 }
 
-function Note({ value, onSave, disabled }: { value: string; onSave: (s: string) => void; disabled?: boolean }) {
+export function Note({ value, onSave, disabled }: { value: string; onSave: (s: string) => void; disabled?: boolean }) {
   const [v, set] = useState(value), timer = useRef(0), save = useRef(onSave), dirty = useRef<string | null>(null);
   save.current = onSave;
   const flush = () => { clearTimeout(timer.current); if (dirty.current != null) { save.current(dirty.current); dirty.current = null; } };

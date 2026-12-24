@@ -18,14 +18,14 @@ const csp = [
 const config: NextConfig = {
   output: process.env.STANDALONE ? 'standalone' : undefined,
   poweredByHeader: false,
-  serverExternalPackages: ['@electric-sql/pglite', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'web-push'],
   headers: async () => [{
     source: '/:path*',
     headers: [
       { key: 'Content-Security-Policy', value: csp },
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
     ],
   }],
 };

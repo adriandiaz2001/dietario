@@ -4,6 +4,8 @@ import { Copy, Download, KeyRound, LifeBuoy, LogOut, Trash2 } from 'lucide-react
 import { call } from '@/lib/call';
 import { download } from '@/lib/download';
 import { RemoteStore, type Settings as S } from '@/lib/store';
+import { turnOff } from '@/lib/push-client';
+import { Alerts } from './Alerts';
 import { COLORS, Field, Modal, useApp } from './ui';
 
 type Ask = 'password' | 'recovery' | 'delete' | null;
@@ -13,6 +15,7 @@ export function Settings() {
     if (store instanceof RemoteStore) {
       await store.flush();
       if (store.pending && !confirm('Hay cambios que aún no se han guardado por falta de conexión. Si sales, se pierden. ¿Salir igualmente?')) return;
+      await turnOff();
       const r = await call('/api/auth/logout', {});
       if (r.error) return toast(r.error);
       store.clear();
@@ -27,6 +30,7 @@ export function Settings() {
         <div className="seg" role="group" aria-label="Tema">{themes.map(([k, l]) => <button key={k} aria-pressed={s.settings.theme === k} onClick={() => store.settings({ theme: k })}>{l}</button>)}</div>
         <div className="swatches" role="radiogroup" aria-label="Color principal">{COLORS.filter(c => c !== 'amarillo').map(c => <button key={c} role="radio" aria-checked={s.settings.accent === c} aria-label={c} title={c} data-c={c} onClick={() => store.settings({ accent: c })} />)}</div>
         <label className="check"><input type="checkbox" checked={s.settings.sound} onChange={e => store.settings({ sound: e.target.checked })} /> Sonido al terminar la concentración</label></section>
+      <Alerts />
       {user ? <>
         <section className="card"><header><h2>Tu cuenta</h2></header><p className="who"><b>{user.name}</b><br />{user.email}</p>
           <ul className="opts">
@@ -54,7 +58,7 @@ function AskPassword({ kind, onClose }: { kind: Exclude<Ask, null>; onClose: () 
     const r = kind === 'password' ? await call('/api/account/password', { current: password, password: next }) : kind === 'recovery' ? await call('/api/account/recovery', { password }) : await call('/api/account', { password }, 'DELETE');
     setBusy(false);
     if (r.error) return setErr(r.error);
-    if (kind === 'delete') { if (store instanceof RemoteStore) store.clear(); return location.assign('/'); }
+    if (kind === 'delete') { await turnOff(); if (store instanceof RemoteStore) store.clear(); return location.assign('/'); }
     if (kind === 'recovery') return setCode(String(r.code));
     toast('Contraseña cambiada. Se han cerrado las demás sesiones.'); onClose();
   }

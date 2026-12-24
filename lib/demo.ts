@@ -18,7 +18,7 @@ export function seed(t: string) {
     const id = addDays(t, -i), wave = 0.12 * Math.sin(i / 11);
     const habits = i === 0 ? ['h3'] : s.habit.filter((h, k) => (h.id === 'h1' && i < 12) || rnd() < odds[k] + wave).map(h => h.id);
     const mood = i === 0 ? 0 : Math.max(1, Math.min(5, Math.round(2.3 + habits.length * 0.35 + (habits.includes('h2') ? 0.6 : 0) + (weekday(id) > 3 ? 0.4 : 0) + rnd() * 1.4 - 0.7)));
-    const day: Item<'day'> = { id, habits, mood, note: '', focus: i && weekday(id) < 5 && rnd() < 0.6 ? pick([25, 50, 50, 75]) : 0 };
+    const day: Item<'day'> = { id, habits, mood, note: '', focus: i && weekday(id) < 5 && rnd() < 0.6 ? pick([25, 50, 50, 75]) : 0, am: false, pm: false };
     s.day.push(day);
   }
   s.day.find(d => d.id === addDays(t, -1))!.note = 'Paseo largo al salir. He dormido mejor.';
@@ -46,18 +46,28 @@ export function seed(t: string) {
       if (rnd() < 0.62) { const b = pick(buys); add(d, 'out', b[0], b[1], Math.round((b[2] + rnd() * (b[3] - b[2])) / 5) * 5); }
     }
   }
-  const task = (id: string, title: string, due: string, o: Partial<Item<'task'>> = {}): Item<'task'> => ({ id, title, due, time: '', prio: false, repeat: '', notes: '', done: '', at: n++, ...o });
+  // Cobros que nadie ha marcado como fijos: los encuentra el detector.
+  for (let k = 5; k >= 0; k--) for (const [name, d, cents, more] of [['Series y películas', 7, 1299, 1499], ['Fotos en la nube', 16, 299, 299], ['Gimnasio', 3, 2990, 2990]] as const) {
+    const date = dayInMonth(addMonths(monthOf(t), -k), d), newest = k === 0 || (k === 1 && dayInMonth(monthOf(t), d) > t);
+    if (date <= t) add(date, 'out', name, name === 'Gimnasio' ? 'Salud' : 'Suscripciones', newest ? more : cents);
+  }
+  const step = (id: string, text: string, done = false) => ({ id, text, done });
+  const task = (id: string, title: string, due: string, o: Partial<Item<'task'>> = {}): Item<'task'> => ({ id, title, due, time: '', prio: false, repeat: '', notes: '', done: '', steps: [], at: n++, ...o });
   s.task = [
     task('t1', 'Pedir cita para la revisión', addDays(t, -1)),
     task('t2', 'Comprar fruta y pan', t),
     task('t3', 'Llamar a la abuela', t, { time: '19:30', prio: true }),
     task('t4', 'Regar las plantas', t, { repeat: 'week' }),
     task('t5', 'Clase de cerámica', addDays(t, 1), { time: '18:00', repeat: 'week' }),
-    task('t6', 'Reservar mesa para el cumple de Leo', addDays(t, 3), { notes: 'Somos ocho. Mejor terraza.' }),
+    task('t6', 'Reservar mesa para el cumple de Leo', addDays(t, 3), { notes: 'Somos ocho. Mejor terraza.', steps: [step('p1', 'Preguntar quién viene', true), step('p2', 'Mirar tres sitios', true), step('p3', 'Llamar y reservar'), step('p4', 'Encargar la tarta')] }),
     task('t7', 'Pasar la ITV', addDays(t, 16)),
     task('t8', 'Ordenar las fotos del verano', ''),
     task('t9', 'Devolver el libro a la biblioteca', t, { done: t }),
     ...Array.from({ length: 24 }, (_, i) => task('d' + i, DONE[i % DONE.length], addDays(t, -1 - Math.floor(i * 0.7)), { done: addDays(t, -1 - Math.floor(i * 0.7)) })),
+  ];
+  s.list = [
+    { id: 'l1', name: 'Compra', icon: 'carrito', color: 'verde', at: 1, items: [step('c1', 'Tomates'), step('c2', 'Yogures'), step('c3', 'Aceite'), step('c4', 'Café', true), step('c5', 'Papel de cocina'), step('c6', 'Huevos', true)] },
+    { id: 'l2', name: 'Maleta para Lisboa', icon: 'maleta', color: 'azul', at: 2, items: [step('e1', 'DNI', true), step('e2', 'Cargador'), step('e3', 'Zapatillas cómodas'), step('e4', 'Paraguas'), step('e5', 'Auriculares', true)] },
   ];
   s.goal = [
     { id: 'g1', name: 'Viaje a Lisboa', target: 90000, saved: 58500, color: 'naranja', due: addDays(t, 95), at: 1 },

@@ -1,21 +1,22 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
-import { CATEGORIES, INCOMES, toCents, type Fixed, type Goal, type Habit, type Move, type Task } from '@/lib/logic';
+import { CATEGORIES, INCOMES, toCents, type Fixed, type Goal, type Habit, type List, type Move, type Task } from '@/lib/logic';
 import { newId } from '@/lib/store';
+import { Steps } from './Lists';
 import { Choice, ColorChoice, Field, Icon, ICONS, Modal, useApp, type FormKind } from './ui';
 
 const TITLES: Record<FormKind, [string, string]> = {
   task: ['Nueva tarea', 'Editar tarea'], habit: ['Nuevo hábito', 'Editar hábito'], move: ['Nuevo movimiento', 'Editar movimiento'],
-  fixed: ['Nuevo gasto o ingreso fijo', 'Editar fijo'], goal: ['Nueva hucha', 'Editar hucha'],
+  fixed: ['Nuevo gasto o ingreso fijo', 'Editar fijo'], goal: ['Nueva hucha', 'Editar hucha'], list: ['Nueva lista', 'Editar lista'],
 };
 const euros = (c?: number) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ',').replace(/,00$/, ''));
 
 export function ItemForm({ kind, item, defaults, onClose }: { kind: FormKind; item: { id: string } | null; defaults?: object; onClose: () => void }) {
   const { store, t, toast } = useApp();
   const [err, setErr] = useState('');
-  const v = { ...defaults, ...item } as Partial<Task & Habit & Move & Fixed & Goal>;
-  const [type, setType] = useState<'in' | 'out'>(v.type ?? 'out');
+  const v = { ...defaults, ...item } as Partial<Task & Habit & Move & Fixed & Goal & List>;
+  const [type, setType] = useState<'in' | 'out'>(v.type ?? 'out'), [steps, setSteps] = useState(v.steps ?? []);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -25,10 +26,13 @@ export function ItemForm({ kind, item, defaults, onClose }: { kind: FormKind; it
     if (kind === 'task') {
       if (!g('title')) return setErr('Escribe qué tienes que hacer.');
       const repeat = g('repeat') as Task['repeat'], due = g('due') || (repeat || g('time') ? t : '');
-      store.put('task', { id, at, title: g('title'), due, time: g('time'), prio: f.has('prio'), repeat, notes: g('notes'), done: v.done ?? '' });
+      store.put('task', { id, at, title: g('title'), due, time: g('time'), prio: f.has('prio'), repeat, notes: g('notes'), done: v.done ?? '', steps: steps.filter(x => x.text.trim()) });
     } else if (kind === 'habit') {
       if (!g('name')) return setErr('Ponle nombre al hábito.');
       store.put('habit', { id, at, name: g('name'), icon: g('icon'), color: g('color'), goal: +g('goal'), archived: v.archived ?? false });
+    } else if (kind === 'list') {
+      if (!g('name')) return setErr('Ponle nombre a la lista.');
+      store.put('list', { id, at, name: g('name'), icon: g('icon'), color: g('color'), items: v.items ?? [] });
     } else if (kind === 'goal') {
       const target = amount('target'), saved = amount('saved') ?? (g('saved') ? null : 0);
       if (!g('name')) return setErr('¿Para qué estás ahorrando?');
@@ -62,9 +66,15 @@ export function ItemForm({ kind, item, defaults, onClose }: { kind: FormKind; it
             <Field label="Día"><input name="due" type="date" defaultValue={v.due} /></Field>
             <Field label="Hora"><input name="time" type="time" defaultValue={v.time} /></Field>
           </div>
+          <Steps value={steps} onChange={setSteps} />
           <Choice name="repeat" label="Se repite" value={v.repeat ?? ''} options={[['', 'Nunca'], ['day', 'Cada día'], ['week', 'Cada semana'], ['month', 'Cada mes']]} />
           <Field label="Notas"><textarea name="notes" rows={3} defaultValue={v.notes} maxLength={2000} /></Field>
           <label className="check"><input type="checkbox" name="prio" defaultChecked={v.prio} /> Es importante</label>
+        </>}
+        {kind === 'list' && <>
+          <Field label="Lista"><input name="name" defaultValue={v.name} maxLength={60} placeholder="Compra, maleta, regalos…" autoFocus /></Field>
+          <Choice name="icon" label="Icono" value={v.icon ?? 'lista'} options={Object.keys(ICONS).map(k => [k, <Icon key={k} name={k} />, k])} />
+          <ColorChoice value={v.color ?? 'verde'} />
         </>}
         {kind === 'habit' && <>
           <Field label="Hábito"><input name="name" defaultValue={v.name} maxLength={80} placeholder="Salir a caminar" autoFocus /></Field>

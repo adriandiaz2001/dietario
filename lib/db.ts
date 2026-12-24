@@ -31,6 +31,24 @@ create table if not exists attempts (
   key text primary key,
   count int not null,
   resets_at timestamptz not null
+);
+create table if not exists config (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists devices (
+  id text primary key,
+  user_id text not null references users(id) on delete cascade,
+  sub jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists devices_user on devices(user_id);
+create table if not exists sent (
+  user_id text not null references users(id) on delete cascade,
+  key text not null,
+  at timestamptz not null default now(),
+  primary key (user_id, key)
 );`;
 const STATEMENTS = SCHEMA.split(';').map(s => s.trim()).filter(Boolean);
 

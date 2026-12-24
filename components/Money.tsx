@@ -1,19 +1,19 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { Check, ChevronLeft, ChevronRight, Download, Minus, PiggyBank, Plus, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, TrendingUp, X, Minus, PiggyBank, Plus, Search } from 'lucide-react';
 import { addMonths, cap, dayInMonth, daysIn, diff, fmt, monthOf, near } from '@/lib/dates';
-import { CATEGORIES, eur, money, pendingFixed, toCents, type Fixed, type Goal } from '@/lib/logic';
+import { CATEGORIES, eur, forecast, money, pendingFixed, plain, subscriptions, toCents, yearly, type Fixed, type Goal, type Sub } from '@/lib/logic';
 import { download } from '@/lib/download';
 import { newId } from '@/lib/store';
 import { Bar, Empty, Field, Modal, useApp, useWidth, vars } from './ui';
 
 /** Gasto acumulado día a día, comparado con el mes anterior. */
-function Pace({ month }: { month: string }) {
+function Pace({ month, aim }: { month: string; aim?: number }) {
   const { s: { data }, t } = useApp(), [ref, w] = useWidth<HTMLDivElement>(), [at, setAt] = useState<number | null>(null);
   const run = (m: string, upto: number) => { let a = 0; const by: Record<number, number> = {}; for (const x of data.move) if (x.type === 'out' && monthOf(x.date) === m) by[+x.date.slice(8)] = (by[+x.date.slice(8)] || 0) + x.cents; return Array.from({ length: upto }, (_, i) => (a += by[i + 1] || 0)); };
   const cur = monthOf(t), days = daysIn(month), prev = addMonths(month, -1);
   const now = run(month, month === cur ? +t.slice(8) : month < cur ? days : 0), old = run(prev, daysIn(prev)), H = 210, B = 26, T = 14;
-  const max = Math.max(1, ...now, ...old) * 1.05, x = (i: number) => 2 + (i / Math.max(1, 30)) * (w - 4), y = (v: number) => H - B - (v / max) * (H - B - T);
+  const max = Math.max(1, ...now, ...old, aim ?? 0) * 1.05, x = (i: number) => 2 + (i / Math.max(1, 30)) * (w - 4), y = (v: number) => H - B - (v / max) * (H - B - T);
   // Escalones: el gasto no crece entre un día y otro.
   const line = (l: number[]) => l.map((v, i) => (i ? `H${x(i)}V${y(v)}` : `M${x(0)} ${y(v)}`)).join('');
   const i = at ?? now.length - 1, end = now[i] ?? 0;
@@ -22,9 +22,9 @@ function Pace({ month }: { month: string }) {
       <p>{now.length ? <><b>{eur(end)}</b> hasta el día {i + 1}. {old[i] != null && old.at(-1)! > 0 && <span>En {fmt(prev + '-01', { month: 'long' })} llevabas {eur(old[i])}.</span>}</> : 'Este mes aún no ha empezado.'}</p>
       {w > 0 && <svg width={w} height={H} role="img" aria-label="Gasto acumulado del mes comparado con el anterior">
         {old.at(-1)! > 0 && <path className="old" d={line(old)} />}
-        {now.length > 0 && <><path className="area" d={`${line(now)}V${H - B}H${x(0)}Z`} /><path className="now" d={line(now)} /><line x1={x(i)} x2={x(i)} y1={y(end)} y2={H - B} /><circle cx={x(i)} cy={y(end)} r="5" /></>}
+        {now.length > 0 && <><path className="area" d={`${line(now)}V${H - B}H${x(0)}Z`} /><path className="now" d={line(now)} /><line x1={x(i)} x2={x(i)} y1={y(end)} y2={H - B} /><circle cx={x(i)} cy={y(end)} r="5" />{aim != null && now.length < days && <><path className="aim" d={`M${x(now.length - 1)} ${y(now.at(-1)!)}L${x(days - 1)} ${y(aim)}`} /><circle className="aimed" cx={x(days - 1) - 4} cy={y(aim)} r="4" /></>}</>}
         {[1, 10, 20, 30].map(d => <text key={d} x={x(d - 1)} y={H - 6} textAnchor={d === 1 ? 'start' : d === 30 ? 'end' : 'middle'}>{d}</text>)}
-        {old.at(-1)! > 0 && <text x={w - 2} y={Math.max(12, y(old.at(-1)!) - 7)} textAnchor="end">{cap(fmt(prev + '-01', { month: 'long' }))}</text>}
+        {old.at(-1)! > 0 && <text x={w - 2} y={aim != null ? y(Math.min(old.at(-1)!, aim)) + 24 : Math.max(12, y(old.at(-1)!) - 7)} textAnchor="end">{cap(fmt(prev + '-01', { month: 'long' }))}</text>}
       </svg>}
     </div>
   );
@@ -36,7 +36,7 @@ export function Money() {
   const m = money(data.move, month), due = month > cur ? [] : pendingFixed(data.fixed, data.move, month), label = fmt(month + '-01', { month: 'long' });
   const list = m.list.filter(x => (x.concept + ' ' + x.category).toLowerCase().includes(q.trim().toLowerCase())), shown = all || q ? list : list.slice(0, 14);
   const cats = [...new Set([...m.cats.map(c => c[0]), ...Object.keys(settings.budgets)])].map(c => ({ c, v: m.cats.find(x => x[0] === c)?.[1] ?? 0, b: settings.budgets[c] ?? 0 })).sort((a, b) => b.v - a.v), top = Math.max(1, ...cats.map(c => c.v));
-  const date = month === cur ? t : month + '-01';
+  const date = month === cur ? t : month + '-01', f = month === cur ? forecast(data.move, data.fixed, t) : null, subs = subscriptions(data.move, data.fixed, settings.ignored, t);
 
   function book(f: Fixed) {
     const id = newId();
@@ -54,7 +54,9 @@ export function Money() {
         <button className="btn" onClick={() => edit('move', null, { date })}><Plus size={18} /> Movimiento</button></header>
 
       <div className="mgrid">
-        <section className="card hero-money"><div className="figs"><div><p>Te queda</p><b className={m.net < 0 ? 'late' : ''}>{eur(m.net)}</b></div><div><p>Ha entrado</p><b>{eur(m.income)}</b></div><div><p>Ha salido</p><b>{eur(m.spent)}</b></div></div><Pace month={month} /></section>
+        <section className="card hero-money"><div className="figs"><div><p>Te queda</p><b className={m.net < 0 ? 'late' : ''}>{eur(m.net)}</b></div><div><p>Ha entrado</p><b>{eur(m.income)}</b></div><div><p>Ha salido</p><b>{eur(m.spent)}</b></div></div><Pace month={month} aim={f?.spent} /></section>
+
+        {f && <Ahead f={f} net={m.net} name={label} />}
 
         <section className="card"><header><h2>En qué se va</h2><button className="link" onClick={() => setBudget(true)}>Presupuesto</button></header>
           {cats.length ? <ul className="cats">{cats.map(({ c, v, b }) => <li key={c}><p><b>{c}</b><span>{eur(v, false)}{b > 0 && ` de ${eur(b, false)}`}</span></p><Bar value={b ? v / b : v / top} over={b > 0 && v > b} /></li>)}</ul> : <Empty title={`Sin gastos en ${label}.`} />}</section>
@@ -62,6 +64,8 @@ export function Money() {
         <section className="card"><header><h2>Fijos del mes</h2><button className="ico" onClick={() => edit('fixed')} aria-label="Añadir fijo"><Plus size={20} /></button></header>
           {data.fixed.length ? <ul className="rows">{[...data.fixed].sort((a, b) => a.day - b.day).map(f => { const wait = due.includes(f); return <li key={f.id} className={wait ? '' : 'ok'}><button className="body" onClick={() => edit('fixed', f)}><span>{f.concept}</span><small>Día {f.day}</small></button><b className={f.type}>{f.type === 'in' ? '+' : ''}{eur(f.cents)}</b>{wait ? <button className="chip" onClick={() => book(f)}>Apuntar</button> : month <= cur ? <span className="okd" title="Apuntado"><Check size={18} /></span> : null}</li>; })}</ul>
             : <Empty title="Alquiler, internet, la nómina… Guárdalos una vez y cada mes los apuntas con un toque." />}</section>
+
+        {subs.length > 0 && <Subs list={subs} />}
 
         <section className="card wide"><header><h2>Huchas</h2><button className="ico" onClick={() => edit('goal')} aria-label="Añadir hucha"><Plus size={20} /></button></header>
           {data.goal.length ? <div className="jars">{[...data.goal].sort((a, b) => a.at - b.at).map(g => <Jar key={g.id} g={g} />)}</div> : <Empty title="Ponle nombre a lo que quieres ahorrar y ve llenándola."><button className="btn ghost" onClick={() => edit('goal')}><PiggyBank size={18} /> Crear una hucha</button></Empty>}</section>
@@ -73,6 +77,34 @@ export function Money() {
       </div>
       {budget && <Budgets onClose={() => setBudget(false)} />}
     </div>
+  );
+}
+
+/** De dónde sale la previsión: cuatro líneas que suman. */
+function Ahead({ f, net, name }: { f: NonNullable<ReturnType<typeof forecast>>; net: number; name: string }) {
+  const rows: [string, number][] = [['Te queda hoy', net], ...(f.income ? [['Ingresos fijos por llegar', f.income] as [string, number]] : []), ...(f.out ? [['Gastos fijos por llegar', -f.out] as [string, number]] : []), ...(f.left ? [[`${f.left === 1 ? '1 día' : f.left + ' días'} a ${eur(f.daily, false)}, tu gasto habitual`, -f.daily * f.left] as [string, number]] : [])];
+  return (
+    <section className="card wide ahead"><div><h2>A este ritmo</h2><p className={'big' + (f.end < 0 ? ' late' : '')}>{eur(f.end, false)}</p><p className="sub">{f.end < 0 ? `te faltarán al acabar ${name}` : `te quedarán al acabar ${name}`}</p></div>
+      <ul className="rows">{rows.map(([k, v], i) => <li key={k}><span className="body">{k}</span><b className={i && v > 0 ? 'in' : ''}>{i && v > 0 ? '+' : ''}{eur(v)}</b></li>)}</ul></section>
+  );
+}
+
+/** Cobros que se repiten, encontrados entre los movimientos. */
+function Subs({ list }: { list: Sub[] }) {
+  const { store, s: { data, settings }, t, toast, edit } = useApp(), total = list.filter(x => !x.stale).reduce((a, x) => a + yearly(x), 0);
+  function pin(x: Sub) {
+    const id = newId(), paid = data.move.find(m => m.id === x.ids.at(-1) && monthOf(m.date) === monthOf(t));
+    store.put('fixed', { id, type: 'out', cents: x.cents, concept: x.name, category: 'Suscripciones', day: +x.last.slice(8), at: Date.now() });
+    if (paid) store.put('move', { ...paid, fixed: id });
+    toast('Pasada a fijos', () => { store.del('fixed', id); if (paid) store.put('move', paid); });
+  }
+  function hide(x: Sub) { store.settings({ ignored: [...settings.ignored, plain(x.name)].slice(-300) }); toast('No volverá a salir', () => store.settings({ ignored: settings.ignored })); }
+  return (
+    <section className="card wide subs"><div><h2>Suscripciones</h2><p className="big">{eur(total, false)}</p><p className="sub">al año, unos {eur(total / 12, false)} al mes</p></div>
+      <ul className="rows">{list.map(x => <li key={x.name + x.fixed}>
+        <button className="body" onClick={() => { const it = x.fixed ? data.fixed.find(f => f.concept === x.name && f.category === 'Suscripciones') : data.move.find(m => m.id === x.ids.at(-1)); if (it) edit(x.fixed ? 'fixed' : 'move', it); }}><span>{x.name}</span><small>{x.stale ? `Sin cobros desde el ${fmt(x.last, { day: 'numeric', month: 'long' })}. ¿La has cancelado?` : x.fixed ? 'En tus fijos' : `Próximo cobro, ${near(x.next, t).toLowerCase()}`}{!x.stale && x.cents > x.before && <i className="late"><TrendingUp size={14} /> Antes {eur(x.before)}</i>}</small></button>
+        <b>{eur(x.cents)}<small> {x.every === 'month' ? 'al mes' : 'al año'}</small></b>
+        {!x.fixed && <span className="two-acts">{x.every === 'month' && !x.stale && <button className="chip" aria-label={`Pasar ${x.name} a fijos`} onClick={() => pin(x)}>Pasar a fijos</button>}<button className="ico" title="No es una suscripción" aria-label={`${x.name} no es una suscripción`} onClick={() => hide(x)}><X size={18} /></button></span>}</li>)}</ul></section>
   );
 }
 

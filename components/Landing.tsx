@@ -8,7 +8,8 @@ import { Logo } from './Logo';
 import { Preview } from './Quick';
 import { Taco } from './Today';
 
-const EXAMPLES = ['café 2,50 ayer', 'dentista el viernes a las 17', '+60 euros por clases', 'regar las plantas cada semana', 'hábito caminar 4 veces por semana'];
+const EXAMPLES = ['café 2,50 ayer', 'dentista el viernes a las 17', '+60 euros por clases', 'regar las plantas cada semana', 'hábito caminar 4 veces por semana', 'añade leche y pan a la compra'];
+const NOTICES = [['8:30', 'Tu día de hoy', '3 tareas: Llamar a la abuela, Comprar pan y Regar las plantas. Mañana se cobra Internet (34,90 €).'], ['16:00', 'Dentista', 'Hoy a las 17:00'], ['20:00', 'Te falta «Leer un rato»', 'Llevas 12 días seguidos.']];
 
 function Talk({ t }: { t: string }) {
   const [text, setText] = useState(EXAMPLES[1]), p = parse(text, t);
@@ -34,15 +35,21 @@ export function Landing({ signup = '/registro', login = '/entrar', demo = '/demo
         <div className="frame"><App embedded signup={signup} /><a className="cover" href={demo}><span className="btn ink">Abrir la vista previa <ArrowRight size={18} /></span></a></div>
       </div>
 
-      <section className="band"><div className="split"><div><h2>Escribe como hablas</h2><p>Una sola caja para todo. Entiende días, horas, importes y repeticiones, y te enseña lo que va a guardar antes de guardarlo.</p></div>{t && <Talk t={t} />}</div></section>
+      <section className="band"><div className="split"><div><h2>Escribe como hablas</h2><p>Una sola caja para todo, y también puedes dictarle. Entiende días, horas, importes y repeticiones, y te enseña lo que va a guardar antes de guardarlo.</p></div>{t && <Talk t={t} />}</div></section>
+
+      <section className="band sun"><div className="split rev"><ul className="bells">{NOTICES.map(([h, a, b]) => <li key={h}><Logo /><time>{h}</time><b>{a}</b><p>{b}</p></li>)}</ul><div><h2>Se acuerda por ti</h2><p>Te avisa en el móvil antes de una cita, de un cobro o de perder una racha. Tú eliges qué avisos quieres y a qué hora.</p></div></div></section>
 
       <section className="band tint"><div className="split rev"><div className="tacowrap">{t && <Taco day={day} onDay={setDay} today={t} />}</div>
         <div><h2>Cada día, una hoja</h2><p>Pasa la hoja y verás qué hiciste, cómo te encontrabas y en qué se fue el dinero.</p>
           <ul className="feats">
             <li><b>Rachas que perdonan</b>Tú decides cuántos días por semana. Un día malo no lo borra todo.</li>
             <li><b>Cuánto puedes gastar hoy</b>Pones un tope al mes y te dice cuánto queda por día.</li>
+            <li><b>Mañana y noche</b>Un minuto para ver qué toca y otro para cerrar el día.</li>
             <li><b>Huchas</b>Ves cómo se llena lo que ahorras y cuánto falta al mes.</li>
             <li><b>Un reloj para concentrarte</b>Una tarea, un tiempo y nada más en la pantalla.</li>
+            <li><b>Cómo acabarás el mes</b>Calcula lo que te quedará si sigues gastando como ahora.</li>
+            <li><b>Suscripciones a la vista</b>Encuentra los cobros que se repiten y suma lo que cuestan al año.</li>
+            <li><b>Listas que se reutilizan</b>La compra o la maleta: las usas, las desmarcas y vuelven a servir.</li>
             <li><b>En todos tus dispositivos</b>Se guarda solo. Si te quedas sin red, sigue y se guarda al volver.</li>
             <li><b>Lo que te sienta bien</b>Cruza tu ánimo con tus hábitos y te lo cuenta en una frase.</li>
           </ul></div></div></section>

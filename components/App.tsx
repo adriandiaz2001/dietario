@@ -10,6 +10,7 @@ import { Habits } from './Habits';
 import { Logo } from './Logo';
 import { Money } from './Money';
 import { Quick } from './Quick';
+import { Ritual, type When } from './Ritual';
 import { Settings } from './Settings';
 import { Summary } from './Summary';
 import { Tasks } from './Tasks';
@@ -34,14 +35,22 @@ function Shell({ store, user = null, embedded, signup = '/registro' }: Props & {
   const s = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [view, setView] = useState<View>('hoy'), [t, setT] = useState(today), [clock, setClock] = useState<Clock | null>(null);
   const [form, setForm] = useState<{ kind: FormKind; item: { id: string } | null; defaults?: object; n: number } | null>(null);
-  const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null), [fun, setFun] = useState(0), main = useRef<HTMLElement>(null), timer = useRef(0);
+  const [msg, setMsg] = useState<{ text: string; undo?: () => void; n: number } | null>(null), [fun, setFun] = useState(0), [rit, setRit] = useState<When | null>(null), main = useRef<HTMLElement>(null), timer = useRef(0);
 
   useEffect(() => { const f = () => setT(today()); const id = setInterval(f, 30_000); document.addEventListener('visibilitychange', f); return () => { clearInterval(id); document.removeEventListener('visibilitychange', f); }; }, []);
   useEffect(() => {
     if (embedded) return;
     setClock(loadClock());
-    const f = () => { const h = location.hash.slice(1); setView(h in VIEWS ? (h as View) : 'hoy'); };
-    f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
+    const f = () => {
+      const h = location.hash.slice(1);
+      // Los avisos abren directamente el repaso.
+      if (h === 'manana' || h === 'noche') { setRit(h); setView('hoy'); return history.replaceState(null, '', location.pathname); }
+      setView(h in VIEWS ? (h as View) : 'hoy'); };
+    f(); addEventListener('hashchange', f);
+    let sw: ServiceWorkerContainer | undefined; try { sw = navigator.serviceWorker; } catch { /* bloqueado en marcos aislados */ }
+    const heard = (e: MessageEvent) => { const u = URL.parse(e.data?.url ?? ''); if (u?.origin === location.origin) location.hash = u.hash || 'hoy'; };
+    sw?.addEventListener('message', heard);
+    return () => { removeEventListener('hashchange', f); sw?.removeEventListener('message', heard); };
   }, [embedded]);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [view]);
   useEffect(() => {
@@ -50,14 +59,17 @@ function Shell({ store, user = null, embedded, signup = '/registro' }: Props & {
     return () => { document.documentElement.style.colorScheme = ''; };
   }, [s.settings.theme, embedded]);
 
+  // Si viajas, los avisos siguen la hora de donde estás.
+  useEffect(() => { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (user && s.ready && s.settings.tz && s.settings.tz !== tz) store.settings({ tz }); }, [user, s.ready, s.settings.tz, store]);
+
   const go = useCallback((v: View) => { if (!embedded) try { history.pushState(null, '', v === 'hoy' ? location.pathname : '#' + v); } catch { /* marco sin historial */ } setView(v); }, [embedded]);
   const toast = useCallback((text: string, undo?: () => void) => { clearTimeout(timer.current); setMsg({ text, undo, n: Date.now() }); timer.current = window.setTimeout(() => setMsg(null), undo ? 6000 : 3000); }, []);
   const ctx = useMemo<Ctx>(() => ({
-    store, s, t, user, toast, go,
+    store, s, t, user, toast, go, embedded: !!embedded, ritual: setRit,
     edit: (kind, item = null, defaults) => setForm({ kind, item, defaults, n: Date.now() }),
     focus: (task = '') => setClock({ task, min: 25, left: 1500, end: null }),
     party: () => { setFun(Date.now()); setTimeout(() => setFun(0), 2200); },
-  }), [store, s, t, user, toast, go]);
+  }), [store, s, t, user, toast, go, embedded]);
 
   if (!s.ready) return s.failed ? <div className="app loading"><Logo /><p>No se han podido cargar tus datos. Comprueba tu conexión.</p><button className="btn" onClick={() => void (store as RemoteStore).load()}>Reintentar</button></div> : <Loading />;
   const Page = VIEWS[view], [label, Ico] = STATUS[s.status];
@@ -80,6 +92,7 @@ function Shell({ store, user = null, embedded, signup = '/registro' }: Props & {
         </div>
         {msg && <div className="toast" role="status" key={msg.n}><span>{msg.text}</span>{msg.undo && <button onClick={() => { msg.undo!(); setMsg(null); }}>Deshacer</button>}</div>}
         {fun > 0 && <div className="party" key={fun} aria-hidden>{Array.from({ length: 46 }, (_, i) => <i key={i} data-c={COLORS[i % 8]} style={{ '--x': `${(Math.random() - 0.5) * 90}cqw`, '--y': `${-30 - Math.random() * 45}cqh`, '--r': `${Math.random() * 900 - 450}deg`, '--d': `${Math.random() * 0.15}s` } as CSSProperties} />)}</div>}
+        {rit && <Ritual when={rit} onClose={() => setRit(null)} />}
         {form && <ItemForm key={form.n} {...form} onClose={() => setForm(null)} />}
         {clock && <Focus clock={clock} onChange={setClock} persist={!embedded} />}
       </div>

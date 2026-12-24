@@ -16,7 +16,7 @@ const TEXT = {
   register: ['Crea tu dietario', 'Crear cuenta', '/api/auth/register'],
   recover: ['Pon una contraseña nueva', 'Cambiar y entrar', '/api/auth/recover'],
 } as const;
-const NAMES: Partial<Record<Op['kind'], [string, string]>> = { task: ['tarea', 'tareas'], habit: ['hábito', 'hábitos'], move: ['movimiento', 'movimientos'], fixed: ['fijo', 'fijos'], goal: ['hucha', 'huchas'] };
+const NAMES: Partial<Record<Op['kind'], [string, string]>> = { task: ['tarea', 'tareas'], habit: ['hábito', 'hábitos'], move: ['movimiento', 'movimientos'], fixed: ['fijo', 'fijos'], goal: ['hucha', 'huchas'], list: ['lista', 'listas'] };
 
 export function Auth({ mode }: { mode: Mode }) {
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [see, setSee] = useState(false), [t, setT] = useState(''), [ops, setOps] = useState<Op[]>([]), [keep, setKeep] = useState(true);
