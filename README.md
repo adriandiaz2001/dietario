@@ -2,7 +2,9 @@
 
 Tu día, tus hábitos y tus cuentas en la misma hoja. Un panel personal con registro sencillo y una vista previa que se puede usar antes de crear la cuenta.
 
-![Portada](docs/portada.png)
+**[Ver la web: dietario-kappa.vercel.app](https://dietario-kappa.vercel.app)**
+
+[![Portada de Dietario](docs/portada.png)](https://dietario-kappa.vercel.app)
 
 ## Qué hace
 
