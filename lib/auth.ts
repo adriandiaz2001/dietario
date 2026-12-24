@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { run, type Run } from './db';
+import { NoDatabase, run, type Run } from './db';
 import { sha, token } from './password';
 
 const COOKIE = 'dietario_sesion', DAYS = 30;
@@ -61,6 +61,7 @@ export const guarded = (fn: Handler): Handler => async req => {
     return await fn(req);
   } catch (e) {
     console.error(e);
+    if (e instanceof NoDatabase) return fail('Esta web aún no tiene conectada su base de datos.', 503);
     return fail('Algo ha fallado en el servidor. Inténtalo otra vez.', 500);
   }
 };

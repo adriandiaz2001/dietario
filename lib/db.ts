@@ -34,8 +34,16 @@ create table if not exists attempts (
 );`;
 const STATEMENTS = SCHEMA.split(';').map(s => s.trim()).filter(Boolean);
 
+export class NoDatabase extends Error {}
+
+/** Vercel permite poner un prefijo a las variables de la base de datos (por ejemplo STORAGE_DATABASE_URL). */
+function address() {
+  const e = process.env, key = Object.keys(e).sort().find(k => /_(DATABASE|POSTGRES)_URL$/.test(k) && e[k]);
+  return e.DATABASE_URL || e.POSTGRES_URL || (key && e[key]);
+}
+
 async function connect(): Promise<DB> {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const url = address();
   let db: DB;
   if (url) {
     const { Pool } = await import('pg');
@@ -57,7 +65,7 @@ async function connect(): Promise<DB> {
       },
     };
   } else {
-    if (process.env.VERCEL) throw new Error('Falta DATABASE_URL: conecta una base de datos Postgres al proyecto.');
+    if (process.env.VERCEL) throw new NoDatabase('Falta DATABASE_URL: conecta una base de datos Postgres al proyecto.');
     const { PGlite } = await import('@electric-sql/pglite');
     const { mkdirSync } = await import('node:fs');
     const dir = process.env.DATA_DIR || './data';

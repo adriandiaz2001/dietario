@@ -32,6 +32,8 @@ Abre <http://localhost:3000>. No hay que configurar nada: sin `DATABASE_URL`, lo
 2. En el proyecto, abre **Storage**, crea una base de datos **Neon (Postgres)** y conéctala. Eso añade `DATABASE_URL`.
 3. Vuelve a desplegar. Las tablas se crean solas en la primera visita.
 
+Para comprobarlo, abre `/api/salud`: dice si la base de datos responde, no responde o falta por conectar.
+
 Sirve cualquier Postgres: basta con poner su dirección en `DATABASE_URL`.
 
 ## Desplegar con Docker
